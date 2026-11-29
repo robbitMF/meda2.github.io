@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Viewer</title>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: sans-serif; background: #f4f4f4; }
+  .wrap { display: flex; flex-direction: column; height: 100%; }
+  model-viewer { flex: 1; width: 100%; min-height: 0; background: linear-gradient(#fff, #dde3ea); --poster-color: transparent; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: #fff; border-top: 1px solid #ccc; }
+  .controls button { padding: 6px 12px; border: 1px solid #888; border-radius: 6px; background: #fff; cursor: pointer; font-size: 14px; }
+  .controls button.active { background: #2a6df4; color: #fff; border-color: #2a6df4; }
+  .controls .sep { width: 1px; background: #ccc; margin: 0 4px; }
+  #msg { padding: 4px 8px; font-size: 12px; color: #666; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- src は ?model=xxx.glb で上書き可能。デフォルトは models/model.glb -->
+  <model-viewer id="viewer"
+    src="models/model.glb"
+    camera-controls
+    auto-rotate
+    shadow-intensity="1"
+    animation-crossfade-duration="300"
+    autoplay
+    alt="3Dモデル">
+  </model-viewer>
+  <div id="msg">読み込み中...</div>
+  <div class="controls" id="controls"></div>
+</div>
+
+<script>
+  const viewer = document.getElementById('viewer');
+  const controls = document.getElementById('controls');
+  const msg = document.getElementById('msg');
+
+  // URLパラメータでモデル指定: index.html?model=models/robot.glb
+  const params = new URLSearchParams(location.search);
+  if (params.get('model')) viewer.src = params.get('model');
+
+  function makeButton(label, onClick) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    controls.appendChild(b);
+    return b;
+  }
+
+  viewer.addEventListener('load', () => {
+    controls.innerHTML = '';
+    const anims = viewer.availableAnimations || [];
+    msg.textContent = anims.length ? '' : 'このモデルにはアニメーションがありません';
+
+    // アニメーション切替ボタン(モデルから自動生成)
+    const animButtons = anims.map(name =>
+      makeButton(name, () => {
+        viewer.animationName = name;
+        viewer.play();
+        animButtons.forEach(b => b.classList.toggle('active', b.textContent === name));
+      })
+    );
+    if (anims.length) {
+      viewer.animationName = anims[0];
+      animButtons[0].classList.add('active');
+      viewer.play();
+    }
+
+    // 共通操作
+    const sep = document.createElement('div'); sep.className = 'sep'; controls.appendChild(sep);
+    const pp = makeButton('一時停止', () => {
+      if (viewer.paused) { viewer.play(); pp.textContent = '一時停止'; }
+      else { viewer.pause(); pp.textContent = '再生'; }
+    });
+    makeButton('回転 ON/OFF', () => {
+      viewer.autoRotate = !viewer.autoRotate;
+    });
+  });
+
+  viewer.addEventListener('error', () => {
+    msg.textContent = 'モデルの読み込みに失敗しました(パスを確認してください)';
+  });
+</script>
+</body>
+</html>
